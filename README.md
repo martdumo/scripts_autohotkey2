@@ -119,6 +119,60 @@ Las contribuciones son bienvenidas. Si encuentras algún bug o tienes una sugere
 
 ---
 
+## 🎙️ Repetidor de Macros - Grabadora de Secuencias
+
+> Grabadora y reproductora de macros con captura de teclado y mouse
+
+### Descripción
+
+**Repetidor** es un script de AutoHotkey v2.0 que permite grabar secuencias de teclado y mouse, guardarlas en archivos y reproducirlas posteriormente. Ideal para automatizar tareas repetitivas.
+
+### ⌨️ Atajos de teclado
+
+| Atajo | Acción |
+|-------|--------|
+| `Ctrl + Alt + R` | Iniciar / Detener grabación |
+| `Ctrl + Alt + T` | Reproducir última macro cargada |
+| `Ctrl + Alt + A` | Cargar archivo de macro (.txt) |
+
+### ✨ Características
+
+- ✅ Captura de eventos de teclado (KeyDown / KeyUp)
+- ✅ Captura de clicks del mouse (izquierdo, derecho, central, rueda)
+- ✅ Guarda delays entre acciones para reproducción fiel
+- ✅ Coordenadas relativas a la ventana activa
+- ✅ Guarda macros en archivos `.txt` con timestamp
+- ✅ Permite cargar macros guardadas
+- ✅ Limpieza automática de teclas de parada al final de la grabación
+
+### 📁 Formato de archivo
+
+Los archivos de macro usan este formato:
+
+```
+M|Left|500|300|150     <- Mouse: botón, X, Y, delay
+K|Down|A|50            <- Tecla: estado, tecla, delay
+K|Up|A|100
+```
+
+### 🚀 Uso rápido
+
+1. Ejecuta `repetidor.ahk`
+2. Presiona **`Ctrl + Alt + R`** para comenzar a grabar
+3. Realiza las acciones que deseas automatizar
+4. Presiona **`Ctrl + Alt + R`** nuevamente para detener
+5. Usa **`Ctrl + Alt + T`** para reproducir o **`Ctrl + Alt + A`** para cargar otra macro
+
+### 🛠️ Desarrollo
+
+El script utiliza:
+- **InputHook** para capturar teclado sin bloquear
+- **Hotkeys** para capturar eventos de mouse
+- **Clases** para encapsular la lógica del grabador
+- **Map** para almacenar acciones con sus propiedades
+
+---
+
 <div align="center">
 
 **Hecho con ❤️ para la comunidad de AutoHotkey**

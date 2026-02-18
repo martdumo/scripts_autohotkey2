@@ -1,0 +1,13 @@
+# Archivos de macros grabadas (contienen datos del usuario)
+*.txt
+
+# Archivos temporales y de sistema
+Thumbs.db
+.DS_Store
+
+# Archivos de configuración de IDE/editores
+.vscode/
+.idea/
+
+# Logs
+*.log
