@@ -1,63 +1,58 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
-
+^Esc:: ExitApp()    ;ctrl + Esc = cierra script
+!r:: Reload()       ;alt + r = refresca script
 /*
-Grabadora de Macros Completa v2.2 (Fix Click Derecho)
-=====================================================
-Cambios:
-- Traducción automática de RButton -> Right, LButton -> Left, etc.
-- Corrección en la función de reproducción para usar sintaxis válida de Click v2.
-- Mantiene delays, coordenadas relativas y limpieza de hotkeys.
+Grabadora de Macros v5.0 (Drag & Drop Fixed + Smart Focus Fixed)
+================================================================
+Correcciones Críticas:
+1. Drag & Drop: Usa nombres nativos (LButton) para que Send funcione correctamente.
+2. Smart Focus: Formato correcto ahk_exe + ahk_class.
+3. Coordenadas: Absolutas (Screen) para máxima precisión.
 
-Atajos:
-^!r (Ctrl+Alt+R) -> Iniciar / Detener Grabación
-^!t (Ctrl+Alt+T) -> Reproducir última secuencia cargada
-^!a (Ctrl+Alt+A) -> Cargar una secuencia guardada (.txt)
+Instrucciones:
+- Ctrl+Alt+R: Grabar / Parar.
+- Ctrl+Alt+T: Reproducir.
+- Ctrl+Alt+A: Cargar archivo.
 */
 
 ; ==============================================================================
-; CONFIGURACIÓN GLOBAL
+; CONFIGURACIÓN
 ; ==============================================================================
-CoordMode "Mouse", "Window" ; Coordenadas relativas a la ventana activa
-SetWorkingDir A_ScriptDir   ; Guardar archivos en la misma carpeta
+CoordMode "Mouse", "Screen" 
+CoordMode "Pixel", "Screen"
+SetWorkingDir A_ScriptDir
 
-; Instancia global
 Global Recorder := MacroRecorder()
 
 ; ==============================================================================
-; ATAJOS DE TECLADO
+; ATAJOS
 ; ==============================================================================
-
 ^!r::Recorder.ToggleRecording()
 ^!t::Recorder.Play()
 ^!a::Recorder.LoadFile()
 
 ; ==============================================================================
-; CLASE MACRO RECORDER
+; CLASE PRINCIPAL
 ; ==============================================================================
-
 class MacroRecorder {
     IsRecording := false
-    Actions := []       ; Array de acciones
-    LastTime := 0       ; Timestamp para calcular delay
-    KeyHook := ""       ; InputHook del teclado
+    Actions := []
+    LastTime := 0
+    KeyHook := ""
     
     __New() {
-        ; Configuramos el InputHook para capturar teclas sin bloquearlas
         this.KeyHook := InputHook("V L0") 
-        this.KeyHook.KeyOpt("{All}", "N") ; Notificar sobre todas las teclas
+        this.KeyHook.KeyOpt("{All}", "N")
         this.KeyHook.OnKeyDown := ObjBindMethod(this, "RecordKey", "Down")
         this.KeyHook.OnKeyUp := ObjBindMethod(this, "RecordKey", "Up")
     }
 
-    ; --- CONTROL DE GRABACIÓN ---
-    
     ToggleRecording() {
-        if (this.IsRecording) {
+        if (this.IsRecording)
             this.Stop()
-        } else {
+        else
             this.Start()
-        }
     }
 
     Start() {
@@ -65,18 +60,27 @@ class MacroRecorder {
         this.IsRecording := true
         this.LastTime := A_TickCount
         
-        ; 1. Iniciar captura de teclado
         this.KeyHook.Start()
         
-        ; 2. Iniciar captura de mouse
-        ; Usamos los nombres de Hotkey estándar (LButton, RButton...)
-        Hotkey "~*LButton", ObjBindMethod(this, "RecordMouse", "LButton"), "On"
-        Hotkey "~*RButton", ObjBindMethod(this, "RecordMouse", "RButton"), "On"
-        Hotkey "~*MButton", ObjBindMethod(this, "RecordMouse", "MButton"), "On"
-        Hotkey "~*WheelUp", ObjBindMethod(this, "RecordMouse", "WheelUp"), "On"
-        Hotkey "~*WheelDown", ObjBindMethod(this, "RecordMouse", "WheelDown"), "On"
+        ; --- HOOKS DE MOUSE (Solución 1: Usar nombres nativos LButton/RButton) ---
         
-        Tooltip "🔴 GRABANDO...`n(Ctrl+Alt+R para Parar)"
+        ; Left Button
+        Hotkey "~*LButton", ObjBindMethod(this, "RecordMouse", "LButton", "Down"), "On"
+        Hotkey "~*LButton Up", ObjBindMethod(this, "RecordMouse", "LButton", "Up"), "On"
+        
+        ; Right Button
+        Hotkey "~*RButton", ObjBindMethod(this, "RecordMouse", "RButton", "Down"), "On"
+        Hotkey "~*RButton Up", ObjBindMethod(this, "RecordMouse", "RButton", "Up"), "On"
+        
+        ; Middle Button
+        Hotkey "~*MButton", ObjBindMethod(this, "RecordMouse", "MButton", "Down"), "On"
+        Hotkey "~*MButton Up", ObjBindMethod(this, "RecordMouse", "MButton", "Up"), "On"
+        
+        ; Rueda (Evento único)
+        Hotkey "~*WheelUp", ObjBindMethod(this, "RecordWheel", "WheelUp"), "On"
+        Hotkey "~*WheelDown", ObjBindMethod(this, "RecordWheel", "WheelDown"), "On"
+        
+        Tooltip "🔴 GRABANDO...`n(Arrastre habilitado)"
         SetTimer () => ToolTip(), -3000
         SoundBeep 1000, 200
     }
@@ -85,35 +89,33 @@ class MacroRecorder {
         this.IsRecording := false
         this.KeyHook.Stop()
         
-        ; Apagar hooks de mouse
         Hotkey "~*LButton", "Off"
+        Hotkey "~*LButton Up", "Off"
         Hotkey "~*RButton", "Off"
+        Hotkey "~*RButton Up", "Off"
         Hotkey "~*MButton", "Off"
+        Hotkey "~*MButton Up", "Off"
         Hotkey "~*WheelUp", "Off"
         Hotkey "~*WheelDown", "Off"
         
-        ; Limpiar la secuencia de parada
         this.CleanStopKeys()
-
-        ; Guardar archivo
         this.SaveFile()
         
-        Tooltip "⏹️ GRABACIÓN FINALIZADA.`nGuardada."
+        Tooltip "⏹️ FINALIZADO."
         SetTimer () => ToolTip(), -3000
         SoundBeep 500, 200
     }
 
     CleanStopKeys() {
-        loopCount := 10
-        if (this.Actions.Length < 10)
+        loopCount := 12
+        if (this.Actions.Length < 12)
             loopCount := this.Actions.Length
 
         Loop loopCount {
             if (this.Actions.Length = 0)
                 break
-                
-            lastIndex := this.Actions.Length
-            lastAction := this.Actions[lastIndex]
+            
+            lastAction := this.Actions[this.Actions.Length]
             shouldDelete := false
             
             if (lastAction["Type"] = "Key") {
@@ -129,9 +131,20 @@ class MacroRecorder {
         }
     }
 
+    ; --- UTILIDAD: Obtener Info Ventana ---
+    GetWindowInfo() {
+        MouseGetPos ,, &hWnd
+        try {
+            exe := WinGetProcessName(hWnd)
+            cls := WinGetClass(hWnd)
+            return exe "/" cls ; Guardamos separado por barra
+        }
+        return ""
+    }
+
     ; --- MÉTODOS DE CAPTURA ---
 
-    RecordMouse(ButtonName, *) {
+    RecordMouse(ButtonName, EventType, *) {
         if (!this.IsRecording)
             return
             
@@ -139,21 +152,38 @@ class MacroRecorder {
         this.LastTime := A_TickCount
         
         MouseGetPos &x, &y
-        
-        ; Convertimos el nombre del Hotkey al nombre que espera la función Click()
-        switch ButtonName {
-            case "LButton": ButtonName := "Left"
-            case "RButton": ButtonName := "Right"
-            case "MButton": ButtonName := "Middle"
-            ; WheelUp y WheelDown se mantienen igual
-        }
-        ; -----------------------------------------
+        wInfo := this.GetWindowInfo()
 
+        ; NO cambiamos el nombre. Guardamos "LButton", "RButton", etc.
+        
         action := Map()
         action["Type"] := "Mouse"
-        action["Button"] := ButtonName 
+        action["Button"] := ButtonName  
+        action["Event"] := EventType    
         action["X"] := x
         action["Y"] := y
+        action["WinInfo"] := wInfo
+        action["Delay"] := elapsed
+        
+        this.Actions.Push(action)
+    }
+
+    RecordWheel(WheelDir, *) {
+        if (!this.IsRecording)
+            return
+        
+        elapsed := A_TickCount - this.LastTime
+        this.LastTime := A_TickCount
+        
+        MouseGetPos &x, &y
+        wInfo := this.GetWindowInfo()
+
+        action := Map()
+        action["Type"] := "Wheel"
+        action["Button"] := WheelDir
+        action["X"] := x
+        action["Y"] := y
+        action["WinInfo"] := wInfo
         action["Delay"] := elapsed
         
         this.Actions.Push(action)
@@ -167,21 +197,25 @@ class MacroRecorder {
         this.LastTime := A_TickCount
         
         keyName := GetKeyName(Format("vk{:x}sc{:x}", VK, SC))
-        
         if (keyName = "")
             return
+
+        wInfo := ""
+        try {
+            wInfo := WinGetProcessName("A") "/" WinGetClass("A")
+        }
 
         action := Map()
         action["Type"] := "Key"
         action["State"] := State
         action["Key"] := keyName
+        action["WinInfo"] := wInfo
         action["Delay"] := elapsed
         
         this.Actions.Push(action)
     }
 
     ; --- REPRODUCCIÓN ---
-
     Play() {
         if (this.IsRecording) {
             MsgBox "Error: Estás grabando.", "Macro", 48
@@ -193,25 +227,41 @@ class MacroRecorder {
         }
 
         Tooltip "▶️ REPRODUCIENDO..."
-        CoordMode "Mouse", "Window"
+        CoordMode "Mouse", "Screen"
         
         for action in this.Actions {
             if (action["Delay"] > 0)
                 Sleep action["Delay"]
             
+            ; --- SMART FOCUS FIX ---
+            if (action.Has("WinInfo") && action["WinInfo"] != "") {
+                parts := StrSplit(action["WinInfo"], "/")
+                if (parts.Length = 2) {
+                    ; Reconstruimos la cadena válida para AHK
+                    target := "ahk_exe " parts[1] " ahk_class " parts[2]
+                    
+                    if (WinExist(target) && !WinActive(target)) {
+                        try {
+                            WinActivate target
+                            WinWaitActive target, , 0.1
+                        }
+                    }
+                }
+            }
+            ; -----------------------
+
             if (action["Type"] = "Mouse") {
-                ; Movemos primero a la posición
                 MouseMove action["X"], action["Y"]
                 
-                btn := action["Button"]
-
-                if (InStr(btn, "Wheel")) {
-                    Click btn
-                } else {
-
-                    Click btn 
-                }
-                ; -----------------------------------
+                btn := action["Button"]   ; Ej: "LButton", "RButton"
+                evt := action["Event"]    ; "Down", "Up"
+                
+                ; Send "{LButton down}" -> Correcto para Drag & Drop
+                Send "{" btn " " evt "}"
+                
+            } else if (action["Type"] = "Wheel") {
+                MouseMove action["X"], action["Y"]
+                Click action["Button"]
                 
             } else if (action["Type"] = "Key") {
                 k := action["Key"]
@@ -227,8 +277,7 @@ class MacroRecorder {
         SoundBeep 800, 200
     }
 
-    ; --- GUARDADO Y CARGA (IO) ---
-
+    ; --- IO (Guardado) ---
     SaveFile() {
         if (this.Actions.Length = 0)
             return
@@ -241,10 +290,15 @@ class MacroRecorder {
         
         for action in this.Actions {
             line := ""
+            wInfo := action.Has("WinInfo") ? action["WinInfo"] : ""
+
             if (action["Type"] = "Mouse") {
-                line := "M|" action["Button"] "|" action["X"] "|" action["Y"] "|" action["Delay"]
+                ; M | LButton | Down | X | Y | Delay | exe/class
+                line := "M|" action["Button"] "|" action["Event"] "|" action["X"] "|" action["Y"] "|" action["Delay"] "|" wInfo
+            } else if (action["Type"] = "Wheel") {
+                line := "W|" action["Button"] "|" action["X"] "|" action["Y"] "|" action["Delay"] "|" wInfo
             } else {
-                line := "K|" action["State"] "|" action["Key"] "|" action["Delay"]
+                line := "K|" action["State"] "|" action["Key"] "|" action["Delay"] "|" wInfo
             }
             content .= line "`n"
         }
@@ -278,14 +332,26 @@ class MacroRecorder {
                 if (parts[1] = "M") { 
                     action["Type"] := "Mouse"
                     action["Button"] := parts[2]
+                    action["Event"] := parts[3]
+                    action["X"] := Integer(parts[4])
+                    action["Y"] := Integer(parts[5])
+                    action["Delay"] := Integer(parts[6])
+                    action["WinInfo"] := (parts.Length >= 7) ? parts[7] : ""
+                    
+                } else if (parts[1] = "W") { 
+                    action["Type"] := "Wheel"
+                    action["Button"] := parts[2]
                     action["X"] := Integer(parts[3])
                     action["Y"] := Integer(parts[4])
                     action["Delay"] := Integer(parts[5])
+                    action["WinInfo"] := (parts.Length >= 6) ? parts[6] : ""
+
                 } else if (parts[1] = "K") { 
                     action["Type"] := "Key"
                     action["State"] := parts[2]
                     action["Key"] := parts[3]
                     action["Delay"] := Integer(parts[4])
+                    action["WinInfo"] := (parts.Length >= 5) ? parts[5] : ""
                 }
                 this.Actions.Push(action)
             }

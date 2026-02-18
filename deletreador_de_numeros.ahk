@@ -1,6 +1,7 @@
 #Requires AutoHotkey v2.0
 #SingleInstance force
-
+^Esc:: ExitApp()    ;ctrl + Esc = cierra script
+!r:: Reload()       ;alt + r = refresca script
 /*
 Deletreador de numeros con formato legal
 ========================================
